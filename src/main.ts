@@ -5,6 +5,7 @@ import { same, type Point } from './navigation';
 import { load as loadSave, save as persistSave, clear as clearSave } from './save';
 import { EmoteTracker, emoteForEvent } from './emotes';
 import { SoundEngine } from './audio';
+import { windowMoment } from './window-seat';
 import './style.css';
 
 document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
@@ -181,7 +182,7 @@ function gait(art: Art, pose: Pose, distance: number, height: number, bottom: nu
 const biteArt = new Image();
 biteArt.src = './art/bites.webp';
 
-function drawActor(art: Art, pose: Pose, distance: number, sitting: number, mealTick?: number, handoffImage?: HTMLImageElement) {
+function drawActor(art: Art, pose: Pose, distance: number, sitting: number, mealTick?: number, handoffImage?: HTMLImageElement, leaf?: ReturnType<typeof windowMoment>) {
   const height = adultHeight * depthScale(pose.y), bottom = pose.y + 8 + 16 * sitting;
   shadow(pose.x, pose.y + 7, height * 0.22);
   if (handoffImage) {
@@ -213,8 +214,17 @@ function drawActor(art: Art, pose: Pose, distance: number, sitting: number, meal
     gait(art, pose, distance, height, bottom);
   }
   if (!ready || sitting > 0) {
-    ctx.globalAlpha = ready ? sitting : 1;
+    const turn = ready && leaf ? leaf.turn : 0;
+    ctx.globalAlpha = (ready ? sitting : 1) * (1 - turn);
     sprite(art, pose.x, bottom, height + 0.7 * Math.sin(sim.visualTick * 0.22));
+    if (turn && leaf) {
+      ctx.globalAlpha = turn;
+      ctx.translate(pose.x, bottom - height * 0.30);
+      ctx.rotate(leaf.tilt);
+      ctx.scale(-1, 1);
+      ctx.drawImage(walking, 232, walkRows[art] * 160, 116, 160,
+        -height * 116 / 320, -height * 0.70, height * 116 / 160, height);
+    }
   }
   ctx.restore();
 }
@@ -265,13 +275,41 @@ function drawLabels(labels: Label[]) {
     text(label.value, x, y + 3, 10); ctx.restore();
   }
 }
+function drawMapleLeaf(leaf: NonNullable<ReturnType<typeof windowMoment>>) {
+  ctx.save();
+  ctx.beginPath();
+  ctx.roundRect(104, 79, 137, 117, 5);
+  ctx.clip();
+  ctx.translate(leaf.x, leaf.y);
+  ctx.rotate(leaf.angle);
+  ctx.beginPath();
+  ctx.moveTo(0, 8);
+  ctx.quadraticCurveTo(-7, 6, -12, 1);
+  ctx.lineTo(-7, 1); ctx.lineTo(-10, -7); ctx.lineTo(-3, -4);
+  ctx.quadraticCurveTo(-3, -9, 0, -15);
+  ctx.quadraticCurveTo(3, -9, 3, -4);
+  ctx.lineTo(10, -8); ctx.lineTo(7, 0); ctx.lineTo(12, -1);
+  ctx.quadraticCurveTo(8, 5, 0, 8);
+  ctx.fillStyle = '#cc603b'; ctx.fill();
+  ctx.beginPath(); ctx.moveTo(-1, 13); ctx.quadraticCurveTo(1, 6, 0, -9);
+  ctx.strokeStyle = '#854730'; ctx.lineWidth = 1.3; ctx.stroke();
+  ctx.restore();
+}
 function render() {
   ctx.clearRect(0, 0, 1000, 720);
   round(35, 25, 930, 645, 50, '#efe0c6');
   round(50, 38, 900, 225, 34, '#f9eed8');
   for (let y = 300; y < 660; y += 48) { ctx.beginPath(); ctx.moveTo(52, y); ctx.lineTo(948, y); ctx.strokeStyle = '#d8bd962f'; ctx.lineWidth = 3; ctx.stroke(); }
   // Paper windows, wooden trim, and softly glowing lanterns.
-  for (const x of [95, 745]) { round(x, 70, 155, 135, 10, '#cda47f'); round(x + 9, 79, 137, 117, 5, '#f6f0d6'); for (let i = 1; i < 4; i++) round(x + 9 + i * 32, 79, 4, 117, 1, '#d4b48d'); round(x + 9, 135, 137, 4, 1, '#d4b48d'); }
+  const windowGuest = sim.customers.find(c => c.seat === 0);
+  const leaf = windowMoment(windowGuest, sim.visualTick - sim.ticks);
+  for (const x of [95, 745]) {
+    round(x, 70, 155, 135, 10, '#cda47f');
+    round(x + 9, 79, 137, 117, 5, '#f6f0d6');
+    if (x === 95 && leaf) drawMapleLeaf(leaf);
+    for (let i = 1; i < 4; i++) round(x + 9 + i * 32, 79, 4, 117, 1, '#d4b48d');
+    round(x + 9, 135, 137, 4, 1, '#d4b48d');
+  }
   round(340, 58, 320, 78, 14, '#46645c'); text('Little Sushi Shop', 500, 106, 28, '#fff3d8');
   for (const x of [290, 710]) { round(x - 1, 38, 2, 88, 1, '#ae8d66'); ellipse(x, 146, 24, 32, '#f1bd81'); text('寿', x, 153, 22, '#945e44'); }
   const chefHeight = adultHeight * depthScale(260) * 0.58;
@@ -355,7 +393,8 @@ function render() {
       layers.push({ y: pose.y + 29, draw: () => polishTable(pose, wipe) });
     } else {
       layers.push({ y: pose.y + 8 + 16 * sitting, draw: () =>
-        drawActor(art, pose, distance, sitting, mealTick, entity === server ? handoffFrame?.image : undefined) });
+        drawActor(art, pose, distance, sitting, mealTick, entity === server ? handoffFrame?.image : undefined,
+          entity === windowGuest ? leaf : undefined) });
     }
     return pose;
   }
@@ -372,7 +411,8 @@ function render() {
     if (c.state === 'leaving' && inChair) sitting = 1 - smooth(elapsed / 4);
     const sayingThanks = c.personality === 'Foodie' && c.state === 'eating' &&
       c.timer >= FIRST_BITE_TICK && c.timer < FIRST_BITE_TICK + 20;
-    const status = sayingThanks ? 'Thank you, Hana!' : c.state === 'waiting' ? recipes[c.recipe].name : c.state === 'eating' ? 'So delicious!' : c.personality;
+    const watchingLeaf = c === windowGuest && leaf && leaf.turn > 0.25;
+    const status = watchingLeaf ? 'A maple leaf!' : sayingThanks ? 'Thank you, Hana!' : c.state === 'waiting' ? recipes[c.recipe].name : c.state === 'eating' ? 'So delicious!' : c.personality;
     const reaching = c === recipient && handoffProgress > 0.5;
     const mealTick = reaching ? 0 : c.state === 'eating' ? elapsed : undefined;
     actor(String(c.id), c, guests[(c.id - 1) % guests.length], status, sitting, mealTick, c.id);

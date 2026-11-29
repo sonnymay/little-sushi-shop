@@ -12,6 +12,8 @@ At 1×, watch the window table from 00:18.9 to 00:19.9 on a fresh run. After the
 
 On a fresh run at 1×, watch the middle table at 00:18. After tasting the tuna maki, the foodie calls “Thank you, Hana!” Hana finishes her current order and waves back from the counter around 00:20.4. [Watch their exchange](docs/foodie-thanks.mp4).
 
+On a fresh run at 1×, watch the left window from 00:04 to 00:07. A maple leaf tumbles behind the wooden lattice. The seated dreamer turns to follow it, then looks back for their sushi. [Watch the window-seat clip](docs/window-seat.mp4).
+
 ## Run
 
 Requires Node.js 22.12+ and npm.
