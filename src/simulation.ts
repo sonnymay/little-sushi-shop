@@ -9,8 +9,10 @@ export const HANDOFF_TICKS = 8;
 export const CLEANING_TICKS = 10;
 export const WAVE_TICKS = 18;
 export const FIRST_BITE_TICK = 10;
+export const STAND_TICKS = 4;
+export const GOODBYE_BOW_TICKS = 16;
 export type CustomerState = 'walking' | 'waiting' | 'eating' | 'leaving';
-export interface Customer { id: number; seat: number; position: Point; state: CustomerState; timer: number; patience: number; recipe: number; personality: string; awaitingWave?: boolean }
+export interface Customer { id: number; seat: number; position: Point; state: CustomerState; timer: number; patience: number; recipe: number; personality: string; awaitingWave?: boolean; farewellBow?: boolean }
 export interface Seat { position: Point; owner: number | null; dirty: boolean }
 export interface Order { customer: number; recipe: number; status: 'placed' | 'preparing' | 'ready' | 'delivering' | 'served' }
 export interface Task { kind: 'deliver' | 'clean'; target: number }
@@ -130,10 +132,18 @@ export class Simulation {
         this.coins += price; this.earned += price; this.served++;
         this.log(`Guest #${c.id}: delicious! +${price} coins`);
         this.depart(c);
+        if (c.personality === 'Regular') c.farewellBow = true;
       } else if (c.state === 'leaving') {
         // Timeout is a last-resort escape if a future layout edit blocks the exit.
         const seat = this.seats[c.seat];
-        if (c.timer <= 4 && same(c.position, seat.position)) continue;
+        if (same(c.position, seat.position)) {
+          if (c.timer <= STAND_TICKS) continue;
+          if (c.farewellBow && c.timer < STAND_TICKS + GOODBYE_BOW_TICKS) {
+            if (c.timer === STAND_TICKS + 1) this.log('The regular bows to Hana. “See you tomorrow!”');
+            continue;
+          }
+        }
+        c.farewellBow = false;
         const exited = this.move(c, entrance);
         const travel = this.travel.get(c);
         const cleared = !same(c.position, seat.position) &&

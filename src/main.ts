@@ -1,7 +1,7 @@
 import { sampleTravel, world, clamp, smooth, foot } from './walking';
-import { FIRST_BITE_TICK, WAVE_TICKS, CLEANING_TICKS, HANDOFF_TICKS, Simulation, recipes } from './simulation';
+import { STAND_TICKS, GOODBYE_BOW_TICKS, FIRST_BITE_TICK, WAVE_TICKS, CLEANING_TICKS, HANDOFF_TICKS, Simulation, recipes } from './simulation';
 import type { Travel } from './simulation';
-import { same, type Point } from './navigation';
+import { pickup, same, type Point } from './navigation';
 import { load as loadSave, save as persistSave, clear as clearSave } from './save';
 import { EmoteTracker, emoteForEvent } from './emotes';
 import { SoundEngine } from './audio';
@@ -229,6 +229,27 @@ function drawActor(art: Art, pose: Pose, distance: number, sitting: number, meal
   ctx.restore();
 }
 
+// Keep the feet planted and hinge the upper body at the sash. A profile
+// makes the dip legible at table scale; use the back view for the center seat.
+function drawFarewell(pose: Pose, elapsed: number) {
+  const height = adultHeight * depthScale(pose.y);
+  const direction = Math.sign(world(pickup).x - pose.x);
+  const phase = clamp((elapsed - STAND_TICKS) / GOODBYE_BOW_TICKS);
+  const dip = smooth(phase / 0.38) * smooth((1 - phase) / 0.4);
+  const sx = (direction === 0 ? 4 : 2) * 116;
+  const sy = walkRows.potter * 160;
+  const hip = 105;
+  shadow(pose.x, pose.y + 7, height * 0.22);
+  ctx.save();
+  ctx.translate(pose.x, pose.y + 8);
+  ctx.scale((direction < 0 ? -1 : 1) * height / 160, height / 160);
+  ctx.drawImage(walking, sx, sy + hip, 116, 160 - hip, -58, hip - 160, 116, 160 - hip);
+  ctx.translate(0, hip - 160);
+  ctx.transform(1, 0, direction === 0 ? 0 : -0.36 * dip, 1 - 0.24 * dip, 0, 0);
+  ctx.drawImage(walking, sx, sy, 116, hip, -58, -hip, 116, hip);
+  ctx.restore();
+}
+
 // Pivot about Mochi's soles so the cloth follows a low arc over the table.
 function polishTable(pose: Pose, progress: number) {
   const height = adultHeight * depthScale(pose.y);
@@ -378,7 +399,7 @@ function render() {
     } });
   }
   const live = new Set<string>();
-  function actor(id: string, entity: { position: Point }, art: Art, value: string, sitting = 0, mealTick?: number, emoteId?: number) {
+  function actor(id: string, entity: { position: Point }, art: Art, value: string, sitting = 0, mealTick?: number, emoteId?: number, bowElapsed?: number) {
     const edge = sim.travel.get(entity);
     const pose = sampleTravel(entity.position, edge, sim.visualTick);
     if (emoteId !== undefined) emotePoses.set(emoteId, { x: pose.x, y: pose.y });
@@ -388,7 +409,9 @@ function render() {
     }
     const distance = strideDistance(entity, edge, pose);
     live.add(id); caption(labels, id, value, pose);
-    if (entity === server && polishing && cleaning.complete && cleaning.naturalWidth > 0) {
+    if (bowElapsed !== undefined && walking.complete && walking.naturalWidth > 0) {
+      layers.push({ y: pose.y + 8, draw: () => drawFarewell(pose, bowElapsed) });
+    } else if (entity === server && polishing && cleaning.complete && cleaning.naturalWidth > 0) {
       // The cloth passes over the near edge of the tabletop.
       layers.push({ y: pose.y + 29, draw: () => polishTable(pose, wipe) });
     } else {
@@ -408,14 +431,15 @@ function render() {
     let sitting = 0;
     if (c.state === 'waiting') sitting = smooth(elapsed / 4);
     if (c.state === 'eating') sitting = 1;
-    if (c.state === 'leaving' && inChair) sitting = 1 - smooth(elapsed / 4);
+    if (c.state === 'leaving' && inChair) sitting = 1 - smooth(elapsed / STAND_TICKS);
     const sayingThanks = c.personality === 'Foodie' && c.state === 'eating' &&
       c.timer >= FIRST_BITE_TICK && c.timer < FIRST_BITE_TICK + 20;
     const watchingLeaf = c === windowGuest && leaf && leaf.turn > 0.25;
-    const status = watchingLeaf ? 'A maple leaf!' : sayingThanks ? 'Thank you, Hana!' : c.state === 'waiting' ? recipes[c.recipe].name : c.state === 'eating' ? 'So delicious!' : c.personality;
+    const bowElapsed = c.farewellBow && inChair && elapsed >= STAND_TICKS ? elapsed : undefined;
+    const status = bowElapsed !== undefined ? 'See you tomorrow!' : watchingLeaf ? 'A maple leaf!' : sayingThanks ? 'Thank you, Hana!' : c.state === 'waiting' ? recipes[c.recipe].name : c.state === 'eating' ? 'So delicious!' : c.personality;
     const reaching = c === recipient && handoffProgress > 0.5;
     const mealTick = reaching ? 0 : c.state === 'eating' ? elapsed : undefined;
-    actor(String(c.id), c, guests[(c.id - 1) % guests.length], status, sitting, mealTick, c.id);
+    actor(String(c.id), c, guests[(c.id - 1) % guests.length], status, sitting, mealTick, c.id, bowElapsed);
   }
   const pose = actor('server', server, 'server', task?.kind === 'clean' ? 'Mochi · tidying' : task ? 'Mochi · serving' : 'Mochi · ready');
   if (recipient) {
