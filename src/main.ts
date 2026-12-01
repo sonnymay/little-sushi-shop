@@ -6,6 +6,7 @@ import { load as loadSave, save as persistSave, clear as clearSave } from './sav
 import { EmoteTracker, emoteForEvent } from './emotes';
 import { SoundEngine } from './audio';
 import { windowMoment } from './window-seat';
+import { platePeek } from './plate-peek';
 import './style.css';
 
 document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
@@ -182,7 +183,9 @@ function gait(art: Art, pose: Pose, distance: number, height: number, bottom: nu
 const biteArt = new Image();
 biteArt.src = './art/bites.webp';
 
-function drawActor(art: Art, pose: Pose, distance: number, sitting: number, mealTick?: number, handoffImage?: HTMLImageElement, leaf?: ReturnType<typeof windowMoment>) {
+type SeatedLook = { turn: number; tilt: number; direction: number };
+
+function drawActor(art: Art, pose: Pose, distance: number, sitting: number, mealTick?: number, handoffImage?: HTMLImageElement, look?: SeatedLook) {
   const height = adultHeight * depthScale(pose.y), bottom = pose.y + 8 + 16 * sitting;
   shadow(pose.x, pose.y + 7, height * 0.22);
   if (handoffImage) {
@@ -214,14 +217,14 @@ function drawActor(art: Art, pose: Pose, distance: number, sitting: number, meal
     gait(art, pose, distance, height, bottom);
   }
   if (!ready || sitting > 0) {
-    const turn = ready && leaf ? leaf.turn : 0;
+    const turn = ready && look ? look.turn : 0;
     ctx.globalAlpha = (ready ? sitting : 1) * (1 - turn);
     sprite(art, pose.x, bottom, height + 0.7 * Math.sin(sim.visualTick * 0.22));
-    if (turn && leaf) {
+    if (turn && look) {
       ctx.globalAlpha = turn;
       ctx.translate(pose.x, bottom - height * 0.30);
-      ctx.rotate(leaf.tilt);
-      ctx.scale(-1, 1);
+      ctx.rotate(look.tilt);
+      ctx.scale(look.direction, 1);
       ctx.drawImage(walking, 232, walkRows[art] * 160, 116, 160,
         -height * 116 / 320, -height * 0.70, height * 116 / 160, height);
     }
@@ -399,7 +402,7 @@ function render() {
     } });
   }
   const live = new Set<string>();
-  function actor(id: string, entity: { position: Point }, art: Art, value: string, sitting = 0, mealTick?: number, emoteId?: number, bowElapsed?: number) {
+  function actor(id: string, entity: { position: Point }, art: Art, value: string, sitting = 0, mealTick?: number, emoteId?: number, bowElapsed?: number, look?: SeatedLook) {
     const edge = sim.travel.get(entity);
     const pose = sampleTravel(entity.position, edge, sim.visualTick);
     if (emoteId !== undefined) emotePoses.set(emoteId, { x: pose.x, y: pose.y });
@@ -417,7 +420,7 @@ function render() {
     } else {
       layers.push({ y: pose.y + 8 + 16 * sitting, draw: () =>
         drawActor(art, pose, distance, sitting, mealTick, entity === server ? handoffFrame?.image : undefined,
-          entity === windowGuest ? leaf : undefined) });
+          look) });
     }
     return pose;
   }
@@ -434,12 +437,15 @@ function render() {
     if (c.state === 'leaving' && inChair) sitting = 1 - smooth(elapsed / STAND_TICKS);
     const sayingThanks = c.personality === 'Foodie' && c.state === 'eating' &&
       c.timer >= FIRST_BITE_TICK && c.timer < FIRST_BITE_TICK + 20;
+    const peek = platePeek(c, sim.customers, sim.visualTick - sim.ticks);
     const watchingLeaf = c === windowGuest && leaf && leaf.turn > 0.25;
     const bowElapsed = c.farewellBow && inChair && elapsed >= STAND_TICKS ? elapsed : undefined;
-    const status = bowElapsed !== undefined ? 'See you tomorrow!' : watchingLeaf ? 'A maple leaf!' : sayingThanks ? 'Thank you, Hana!' : c.state === 'waiting' ? recipes[c.recipe].name : c.state === 'eating' ? 'So delicious!' : c.personality;
+    const admiring = peek && peek.turn > 0.25 && !watchingLeaf;
+    const look = c === windowGuest && leaf ? { ...leaf, direction: -1 } : peek;
+    const status = admiring ? recipes[peek.recipe].name + '… yum!' : bowElapsed !== undefined ? 'See you tomorrow!' : watchingLeaf ? 'A maple leaf!' : sayingThanks ? 'Thank you, Hana!' : c.state === 'waiting' ? recipes[c.recipe].name : c.state === 'eating' ? 'So delicious!' : c.personality;
     const reaching = c === recipient && handoffProgress > 0.5;
     const mealTick = reaching ? 0 : c.state === 'eating' ? elapsed : undefined;
-    actor(String(c.id), c, guests[(c.id - 1) % guests.length], status, sitting, mealTick, c.id, bowElapsed);
+    actor(String(c.id), c, guests[(c.id - 1) % guests.length], status, sitting, mealTick, c.id, bowElapsed, look);
   }
   const pose = actor('server', server, 'server', task?.kind === 'clean' ? 'Mochi · tidying' : task ? 'Mochi · serving' : 'Mochi · ready');
   if (recipient) {

@@ -16,6 +16,8 @@ On a fresh run at 1×, watch the left window from 00:04 to 00:07. A maple leaf t
 
 On a fresh run at 1×, watch the right-hand table around 00:31. The regular pays, stands, bows toward Hana, and says “See you tomorrow!” before heading for the door. [Watch the goodbye](docs/regular-goodbye.mp4).
 
+Around 00:10 on a fresh run at 1×, watch the middle table. When Mochi serves salmon nigiri at the window, the waiting foodie leans toward the plate and says “Salmon nigiri… yum!” before turning back to wait for their own tuna maki.
+
 ## Run
 
 Requires Node.js 22.12+ and npm.
