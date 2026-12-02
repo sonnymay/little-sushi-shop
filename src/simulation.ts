@@ -29,6 +29,8 @@ export class Simulation {
   chef: { customer: number; recipe: number; duration: number; remaining: number } | null = null;
   server: Server = { position: { x: 9, y: 3 }, task: null, phase: 'pickup', timer: 0, handoff: 0 };
   waveUntil = 0;
+  waveKind: 'welcome' | 'thanks' = 'thanks';
+  private welcomedFirstGuest = false;
   events: string[] = ['Welcome! Your tiny shop runs itself.'];
   readonly travel = new WeakMap<{ position: Point }, Travel>();
   get visualTick() { return this.ticks + this.accumulator * 10; }
@@ -115,6 +117,12 @@ export class Simulation {
           ? ['A window seat. The dreamer watches the afternoon light.', 'Front row! The foodie watches Hana shape the rice.', 'The regular settles into their usual spot.'][recipe]
           : 'A change of scenery today!';
         this.log(`Table ${index + 1}: ${moment}`);
+        if (!this.welcomedFirstGuest) {
+          this.welcomedFirstGuest = true;
+          this.waveKind = 'welcome';
+          this.waveUntil = this.ticks + WAVE_TICKS;
+          this.log('Hana waves to the first guest. “Irasshaimase!”');
+        }
       }
     }
     for (const c of this.customers) {
@@ -173,6 +181,7 @@ export class Simulation {
       const foodie = this.customers.find(c => c.awaitingWave && c.state === 'eating' && c.timer >= FIRST_BITE_TICK + 5);
       if (foodie) {
         foodie.awaitingWave = false;
+        this.waveKind = 'thanks';
         this.waveUntil = this.ticks + WAVE_TICKS;
         this.log(`Hana waves back to Table ${foodie.seat + 1}.`);
       }

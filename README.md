@@ -4,6 +4,8 @@ A small autonomous sushi restaurant simulation written in TypeScript. Guests res
 
 [Play Little Sushi Shop](https://sonnymay-little-sushi-shop.fantastichinny32.chatgpt.site)
 
+At 1×, watch the first two seconds after opening or restarting. Hana waves from the counter and calls “Irasshaimase!” (Welcome!). Halfway through the wave the first guest answers “Hello, Hana!” while walking to the window seat.
+
 Watch Hana at the counter around 3 seconds at 1×. She gathers rice, presses it and presents the current order. Finished plates wait at pickup until Mochi collects them. [Watch the 6-second gameplay clip](docs/hana-prepares.mp4).
 
 Restart at 1× and watch the window table from 00:09. Mochi turns toward the courier and takes 0.8 seconds to set down the salmon nigiri. The courier reaches with chopsticks halfway through, then lifts a bite and smiles. [Watch the handoff](docs/mochi-handoff.mp4). Each guest has their own illustrated sequence for their usual order.

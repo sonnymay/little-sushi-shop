@@ -338,6 +338,8 @@ function render() {
   for (const x of [290, 710]) { round(x - 1, 38, 2, 88, 1, '#ae8d66'); ellipse(x, 146, 24, 32, '#f1bd81'); text('寿', x, 153, 22, '#945e44'); }
   const chefHeight = adultHeight * depthScale(260) * 0.58;
   const chef = sim.chef;
+  const waving = !chef && sim.visualTick < sim.waveUntil;
+  const welcoming = waving && sim.waveKind === 'welcome';
   shadow(500, 256, 22);
   if (chef && preparation.complete && preparation.naturalWidth) {
     const progress = clamp((chef.duration - chef.remaining - 1 + sim.visualTick - sim.ticks) / chef.duration);
@@ -347,7 +349,7 @@ function render() {
     ctx.drawImage(preparation, stage * 192, 0, 192, 256,
       500 - width / 2, 258 - chefHeight + press, width, chefHeight);
     if (stage === 2) sprite(dishes[chef.recipe], 501, 258 - chefHeight * 0.24, chefHeight * 0.17);
-  } else if (sim.visualTick < sim.waveUntil && wavingHana.complete && wavingHana.naturalWidth) {
+  } else if (waving && wavingHana.complete && wavingHana.naturalWidth) {
     const progress = clamp(1 - (sim.waveUntil - sim.visualTick) / WAVE_TICKS);
     const sway = Math.sin(progress * Math.PI * 4) * Math.sin(progress * Math.PI);
     const width = chefHeight * wavingHana.naturalWidth / wavingHana.naturalHeight;
@@ -356,12 +358,15 @@ function render() {
     ctx.rotate(sway * 0.055);
     ctx.drawImage(wavingHana, -width / 2, -chefHeight, width, chefHeight);
     ctx.restore();
-    round(454, 258 - chefHeight - 20, 92, 18, 9, '#fffaf0');
-    text('My pleasure!', 500, 258 - chefHeight - 7, 12);
   } else if (hana.complete && hana.naturalWidth) {
     const width = chefHeight * hana.naturalWidth / hana.naturalHeight;
     const breath = Math.sin(sim.visualTick * 0.22) * 0.7;
     ctx.drawImage(hana, 500 - width / 2, 258 - chefHeight + breath, width, chefHeight);
+  }
+  if (waving) {
+    const greeting = welcoming ? 'Irasshaimase!' : 'My pleasure!';
+    round(448, 258 - chefHeight - 20, 104, 18, 9, '#fffaf0');
+    text(greeting, 500, 258 - chefHeight - 7, 12);
   }
   round(205, 265, 590, 55, 17, '#bb815c', '#9c6a4d'); round(192, 250, 616, 34, 16, '#dfb187', '#a87754');
   const ready = sim.orders.filter(order => order.status === 'ready');
@@ -442,7 +447,8 @@ function render() {
     const bowElapsed = c.farewellBow && inChair && elapsed >= STAND_TICKS ? elapsed : undefined;
     const admiring = peek && peek.turn > 0.25 && !watchingLeaf;
     const look = c === windowGuest && leaf ? { ...leaf, direction: -1 } : peek;
-    const status = admiring ? recipes[peek.recipe].name + '… yum!' : bowElapsed !== undefined ? 'See you tomorrow!' : watchingLeaf ? 'A maple leaf!' : sayingThanks ? 'Thank you, Hana!' : c.state === 'waiting' ? recipes[c.recipe].name : c.state === 'eating' ? 'So delicious!' : c.personality;
+    const answering = welcoming && c.state === 'walking' && sim.waveUntil - sim.visualTick <= WAVE_TICKS / 2;
+    const status = answering ? 'Hello, Hana!' : admiring ? recipes[peek.recipe].name + '… yum!' : bowElapsed !== undefined ? 'See you tomorrow!' : watchingLeaf ? 'A maple leaf!' : sayingThanks ? 'Thank you, Hana!' : c.state === 'waiting' ? recipes[c.recipe].name : c.state === 'eating' ? 'So delicious!' : c.personality;
     const reaching = c === recipient && handoffProgress > 0.5;
     const mealTick = reaching ? 0 : c.state === 'eating' ? elapsed : undefined;
     actor(String(c.id), c, guests[(c.id - 1) % guests.length], status, sitting, mealTick, c.id, bowElapsed, look);
