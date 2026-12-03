@@ -6,6 +6,7 @@ export interface SaveData {
   version: number;
   coins: number;
   chefsKnifeOwned: boolean;
+  luckyCatOwned?: boolean;
   totalGuestsServed: number;
 }
 
@@ -77,6 +78,7 @@ function parseSaveData(raw: string): SaveData {
     version: SAVE_VERSION,
     coins: Math.floor(record.coins),
     chefsKnifeOwned: record.chefsKnifeOwned,
+    ...(record.luckyCatOwned === true && { luckyCatOwned: true }),
     totalGuestsServed: Math.floor(record.totalGuestsServed),
   };
 }
@@ -118,6 +120,7 @@ export function save(
       ? Math.floor(data.coins)
       : DEFAULT_COINS,
     chefsKnifeOwned: Boolean(data.chefsKnifeOwned),
+    ...(data.luckyCatOwned === true && { luckyCatOwned: true }),
     totalGuestsServed: isNonNegativeFiniteNumber(data.totalGuestsServed)
       ? Math.floor(data.totalGuestsServed)
       : 0,

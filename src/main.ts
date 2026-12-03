@@ -1,5 +1,5 @@
 import { sampleTravel, world, clamp, smooth, foot } from './walking';
-import { STAND_TICKS, GOODBYE_BOW_TICKS, FIRST_BITE_TICK, WAVE_TICKS, CLEANING_TICKS, HANDOFF_TICKS, Simulation, recipes } from './simulation';
+import { LUCKY_CAT_COST, REGULAR_TIP, STAND_TICKS, GOODBYE_BOW_TICKS, FIRST_BITE_TICK, WAVE_TICKS, CLEANING_TICKS, HANDOFF_TICKS, Simulation, recipes } from './simulation';
 import type { Travel } from './simulation';
 import { pickup, same, type Point } from './navigation';
 import { load as loadSave, save as persistSave, clear as clearSave } from './save';
@@ -7,12 +7,13 @@ import { EmoteTracker, emoteForEvent } from './emotes';
 import { SoundEngine } from './audio';
 import { windowMoment } from './window-seat';
 import { platePeek } from './plate-peek';
+import { drawLuckyCat } from './lucky-cat';
 import './style.css';
 
 document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
 <main><header><div><p class="eyebrow">A LITTLE PLACE TO SLOW DOWN</p><h1>Little Sushi Shop <span>寿司</span></h1><p>Warm rice. Happy guests. A shop with a life of its own.</p></div><div class="badge">AUTONOMOUS PROTOTYPE · 0.1</div></header>
 <section class="dashboard" aria-label="Restaurant controls"><div><small>SHOP WALLET</small><strong id="coins">100 coins</strong></div><div><small>HAPPY GUESTS</small><strong id="served">0 served</strong></div><div><small>SHOP CLOCK</small><strong id="clock">00:00</strong></div><div class="controls"><button id="pause">Pause</button><button id="speed" aria-label="Change simulation speed">1× speed</button><button id="restart">Restart</button></div></section>
-<div class="layout"><section class="scene"><div class="scene-title"><span>☀ A quiet afternoon</span><span id="activity">The doors are open</span></div><canvas width="1000" height="720" aria-label="Animated sushi restaurant with autonomous guests, a chef, and a server"></canvas><p class="caption">Guests find a seat. Our team takes care of the rest.</p></section><aside><section class="card"><img class="hana-portrait" src="./art/hana.webp" alt="Chef Hana holding sushi"><h2>A sharper knife</h2><p>A little upgrade for chef Hana. New orders prepare 35% faster.</p><button id="upgrade">Upgrade · 75 coins</button><small>One permanent upgrade — it stays with your shop.</small></section><section class="card"><h2>On the menu</h2>${recipes.map(r=>`<div class="menu"><i style="background:${r.color}"></i><span>${r.name}</span><b>${r.price}</b></div>`).join('')}</section><section class="card"><h2>Little moments</h2><ol id="events"></ol></section></aside></div>
+<div class="layout"><section class="scene"><div class="scene-title"><span>☀ A quiet afternoon</span><span id="activity">The doors are open</span></div><canvas width="1000" height="720" aria-label="Animated sushi restaurant with autonomous guests, a chef, and a server"></canvas><p class="caption">Guests find a seat. Our team takes care of the rest.</p></section><aside><section class="card"><img class="hana-portrait" src="./art/hana.webp" alt="Chef Hana holding sushi"><h2>A sharper knife</h2><p>A little upgrade for chef Hana. New orders prepare 35% faster.</p><button id="upgrade">Upgrade · 75 coins</button></section><section class="card"><h2>Lucky cat</h2><p>Regulars leave a ${REGULAR_TIP}-coin tip for this little counter cat.</p><button id="cat">Place lucky cat · ${LUCKY_CAT_COST} coins</button></section><section class="card"><h2>On the menu</h2>${recipes.map(r=>`<div class="menu"><i style="background:${r.color}"></i><span>${r.name}</span><b>${r.price}</b></div>`).join('')}</section><section class="card"><h2>Little moments</h2><ol id="events"></ol></section></aside></div>
 <footer>Watch the flow, improve the shop. <span>Prototype artwork · Progress saves automatically</span></footer></main>`;
 const canvas = document.querySelector('canvas')!;
 const ctx = canvas.getContext('2d')!;
@@ -25,10 +26,11 @@ preparation.src = './art/hana-prepares.webp';
 const cleaning = new Image();
 cleaning.src = './art/mochi-cleaning.webp';
 let sim = new Simulation(), speed = 1;
-// Restore the shop's wallet, knife upgrade, and lifetime guest count.
+// Restore persistent shop progress.
 const savedShop = loadSave();
+sim.luckyCatOwned = savedShop.luckyCatOwned === true;
 sim.coins = savedShop.coins; sim.upgraded = savedShop.chefsKnifeOwned; sim.served = savedShop.totalGuestsServed;
-let lastSaved = { coins: sim.coins, upgraded: sim.upgraded, served: sim.served };
+let lastSaved = { coins: sim.coins, upgraded: sim.upgraded, cat: sim.luckyCatOwned, served: sim.served };
 const sound = new SoundEngine();
 const unlockAudio = () => sound.resume();
 addEventListener('pointerdown', unlockAudio, { once: true });
@@ -54,10 +56,11 @@ $('restart').onclick = () => {
   emotes = new EmoteTracker(); emotePoses.clear(); prevStates.clear();
   prevArrivalIds = new Set(); biteFlagged.clear(); longWaitFlagged.clear();
   prevEarned = sim.earned;
-  lastSaved = { coins: sim.coins, upgraded: sim.upgraded, served: sim.served };
+  lastSaved = { coins: sim.coins, upgraded: sim.upgraded, cat: sim.luckyCatOwned, served: sim.served };
   $('pause').textContent = 'Pause';
 };
 $('upgrade').onclick = () => { if (sim.buyUpgrade()) sound.playClick(); };
+$('cat').onclick = () => { if (sim.buyLuckyCat()) sound.playClick(); };
 function round(x: number, y: number, w: number, h: number, r: number, fill: string, stroke?: string) {
   ctx.beginPath(); ctx.roundRect(x, y, w, h, r); ctx.fillStyle = fill; ctx.fill();
   if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = 3; ctx.stroke(); }
@@ -369,6 +372,10 @@ function render() {
     text(greeting, 500, 258 - chefHeight - 7, 12);
   }
   round(205, 265, 590, 55, 17, '#bb815c', '#9c6a4d'); round(192, 250, 616, 34, 16, '#dfb187', '#a87754');
+  if (sim.luckyCatOwned) {
+    const age = sim.lastTipTick === null ? Infinity : sim.visualTick - sim.lastTipTick;
+    drawLuckyCat(ctx, 307, 264, age);
+  }
   const ready = sim.orders.filter(order => order.status === 'ready');
   ready.forEach((order, i) => sprite(dishes[order.recipe], 500 + i * 40, 270, plateHeight * depthScale(260)));
   text('PICKUP', 635, 273, 12, '#805744');
@@ -493,6 +500,9 @@ function render() {
   const seconds = Math.floor(sim.ticks / 10); $('clock').textContent = `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`;
   $('activity').textContent = sim.paused ? 'Taking a little break' : `${sim.customers.length} inside · ${sim.arrivals.length} in line`;
   const upgrade = $('upgrade') as HTMLButtonElement; upgrade.disabled = sim.upgraded || sim.coins < 75; upgrade.textContent = sim.upgraded ? 'Upgraded · happy chopping!' : 'Upgrade · 75 coins';
+  const catButton = $('cat') as HTMLButtonElement;
+  catButton.disabled = sim.luckyCatOwned || sim.coins < LUCKY_CAT_COST;
+  catButton.textContent = sim.luckyCatOwned ? 'On the counter' : `Place lucky cat · ${LUCKY_CAT_COST} coins`;
   $('events').innerHTML = sim.events.map(event => `<li>${event}</li>`).join('');
 }
 // Diff guest states after each advance: fire emote bubbles and sounds on
@@ -519,9 +529,9 @@ function trackEvents() {
   if (sim.earned > prevEarned) sound.playCoin();
   prevEarned = sim.earned;
   emotes.prune(sim.ticks);
-  if (sim.coins !== lastSaved.coins || sim.upgraded !== lastSaved.upgraded || sim.served !== lastSaved.served) {
-    persistSave({ coins: sim.coins, chefsKnifeOwned: sim.upgraded, totalGuestsServed: sim.served });
-    lastSaved = { coins: sim.coins, upgraded: sim.upgraded, served: sim.served };
+  if (sim.coins !== lastSaved.coins || sim.upgraded !== lastSaved.upgraded || sim.luckyCatOwned !== lastSaved.cat || sim.served !== lastSaved.served) {
+    persistSave({ coins: sim.coins, chefsKnifeOwned: sim.upgraded, luckyCatOwned: sim.luckyCatOwned, totalGuestsServed: sim.served });
+    lastSaved = { coins: sim.coins, upgraded: sim.upgraded, cat: sim.luckyCatOwned, served: sim.served };
   }
 }
 let previous = performance.now();

@@ -20,6 +20,8 @@ On a fresh run at 1×, watch the right-hand table around 00:31. The regular pays
 
 Around 00:10 on a fresh run at 1×, watch the middle table. When Mochi serves salmon nigiri at the window, the waiting foodie leans toward the plate and says “Salmon nigiri… yum!” before turning back to wait for their own tuna maki.
 
+Buy **Place lucky cat · 60 coins** and watch the left end of the sushi counter. Around 00:31 at 1× on a fresh run, the first regular pays for the California roll and adds a five-coin tip. The ceramic cat beckons and a gold +5 floats up.
+
 ## Run
 
 Requires Node.js 22.12+ and npm.
@@ -38,8 +40,8 @@ npm run test:e2e
 - Three seats and at most three concurrent guests, with exclusive reservations.
 - Three sushi recipes, FIFO staff task queue, patience and cancellation cleanup.
 - A deterministic 10 Hz simulation, shortest-path grid navigation, smooth Canvas rendering.
-- Exact-once settlement, 100 starting coins, 75-coin one-time chef upgrade.
-- Pause, restart and 3× speed controls. The wallet, knife upgrade, and lifetime guest count survive a reload. Restart clears the save.
+- Exact-once settlement, 100 starting coins, a 75-coin chef upgrade and a 60-coin lucky cat.
+- Pause, restart and 3× speed controls. The wallet, both upgrades, and lifetime guest count survive a reload. Restart clears the save.
 - Original painted chibi characters, four-direction walking, and three illustrated dining sequences.
 
 This is a functional foundation, **not the finished polished art release**. Personalities currently affect seat preference, recipe choice, eating duration and patience. Layout editing is still future work. NPCs reserve aisle cells and route around furniture. Orders are placed upon seating, without a waiter order-taking visit. Up to three guests wait by the entrance. Clean seats go to the longest-waiting guest. Guests leave after 24 simulated seconds in line or turn away if the line is full.

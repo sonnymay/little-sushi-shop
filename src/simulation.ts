@@ -5,6 +5,8 @@ export const recipes = [
   { name: 'Tuna maki', price: 15, ticks: 45, color: '#d96876' },
   { name: 'California roll', price: 18, ticks: 55, color: '#a3b97d' },
 ];
+export const LUCKY_CAT_COST = 60;
+export const REGULAR_TIP = 5;
 export const HANDOFF_TICKS = 8;
 export const CLEANING_TICKS = 10;
 export const WAVE_TICKS = 18;
@@ -20,6 +22,8 @@ export interface Server { position: Point; task: Task | null; phase: 'pickup' | 
 export interface Travel { from: Point; to: Point; tick: number; continued: boolean; final: boolean }
 export class Simulation {
   ticks = 0; coins = 100; earned = 0; served = 0; lost = 0; upgraded = false; paused = false;
+  luckyCatOwned = false;
+  lastTipTick: number | null = null;
   customers: Customer[] = [];
   arrivals: { id: number; joinedAt: number }[] = [];
   turnedAway = 0;
@@ -45,6 +49,13 @@ export class Simulation {
   buyUpgrade(): boolean {
     if (this.upgraded || this.coins < 75) return false;
     this.coins -= 75; this.upgraded = true; this.log('A sharper knife! New orders cook 35% faster.'); return true;
+  }
+  buyLuckyCat(): boolean {
+    if (this.luckyCatOwned || this.coins < LUCKY_CAT_COST) return false;
+    this.coins -= LUCKY_CAT_COST;
+    this.luckyCatOwned = true;
+    this.log('Mochi sets the lucky cat on the counter.');
+    return true;
   }
   private move(actor: { position: Point }, target: Point): boolean {
     const last = this.travel.get(actor);
@@ -137,8 +148,14 @@ export class Simulation {
         this.log(`Table ${c.seat + 1}: “Thank you, Hana!”`);
       } else if (c.state === 'eating' && c.timer >= 40 + c.recipe * 10) {
         const price = recipes[c.recipe].price;
-        this.coins += price; this.earned += price; this.served++;
-        this.log(`Guest #${c.id}: delicious! +${price} coins`);
+        const tip = this.luckyCatOwned && c.personality === 'Regular' ? REGULAR_TIP : 0;
+        this.coins += price + tip; this.earned += price + tip; this.served++;
+        if (tip) {
+          this.lastTipTick = this.ticks;
+          this.log(`The regular pays ${price} coins and tips ${tip}. The lucky cat waves!`);
+        } else {
+          this.log(`Guest #${c.id}: delicious! +${price} coins`);
+        }
         this.depart(c);
         if (c.personality === 'Regular') c.farewellBow = true;
       } else if (c.state === 'leaving') {
