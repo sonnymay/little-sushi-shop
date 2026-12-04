@@ -16,7 +16,7 @@ On a fresh run at 1×, watch the middle table at 00:18. After tasting the tuna m
 
 On a fresh run at 1×, watch the left window from 00:04 to 00:07. A maple leaf tumbles behind the wooden lattice. The seated dreamer turns to follow it, then looks back for their sushi. [Watch the window-seat clip](docs/window-seat.mp4).
 
-On a fresh run at 1×, watch the right-hand table around 00:31. The regular pays, stands, bows toward Hana, and says “See you tomorrow!” before heading for the door. [Watch the goodbye](docs/regular-goodbye.mp4).
+On a fresh run at 1×, watch the right-hand table around 00:31. The regular pays, stands, and leans in to tuck their chair under the table. Then they bow to Hana and say “See you tomorrow!” The chair stays tucked through cleanup until the next diner pulls it out to sit.
 
 Around 00:10 on a fresh run at 1×, watch the middle table. When Mochi serves salmon nigiri at the window, the waiting foodie leans toward the plate and says “Salmon nigiri… yum!” before turning back to wait for their own tuna maki.
 

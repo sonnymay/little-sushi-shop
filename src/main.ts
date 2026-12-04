@@ -1,5 +1,5 @@
 import { sampleTravel, world, clamp, smooth, foot } from './walking';
-import { LUCKY_CAT_COST, REGULAR_TIP, STAND_TICKS, GOODBYE_BOW_TICKS, FIRST_BITE_TICK, WAVE_TICKS, CLEANING_TICKS, HANDOFF_TICKS, Simulation, recipes } from './simulation';
+import { LUCKY_CAT_COST, REGULAR_TIP, CHAIR_TUCK_TICKS, STAND_TICKS, GOODBYE_BOW_TICKS, FIRST_BITE_TICK, WAVE_TICKS, CLEANING_TICKS, HANDOFF_TICKS, Simulation, recipes } from './simulation';
 import type { Travel } from './simulation';
 import { pickup, same, type Point } from './navigation';
 import { load as loadSave, save as persistSave, clear as clearSave } from './save';
@@ -239,9 +239,12 @@ function drawActor(art: Art, pose: Pose, distance: number, sitting: number, meal
 // makes the dip legible at table scale; use the back view for the center seat.
 function drawFarewell(pose: Pose, elapsed: number) {
   const height = adultHeight * depthScale(pose.y);
-  const direction = Math.sign(world(pickup).x - pose.x);
-  const phase = clamp((elapsed - STAND_TICKS) / GOODBYE_BOW_TICKS);
-  const dip = smooth(phase / 0.38) * smooth((1 - phase) / 0.4);
+  const sinceStand = elapsed - STAND_TICKS;
+  const tucking = sinceStand < CHAIR_TUCK_TICKS;
+  const direction = tucking ? 1 : Math.sign(world(pickup).x - pose.x);
+  const phase = clamp((sinceStand - CHAIR_TUCK_TICKS) / GOODBYE_BOW_TICKS);
+  const push = smooth(sinceStand / 3) * smooth((CHAIR_TUCK_TICKS - sinceStand) / 3);
+  const dip = tucking ? push * 0.62 : smooth(phase / 0.38) * smooth((1 - phase) / 0.4);
   const sx = (direction === 0 ? 4 : 2) * 116;
   const sy = walkRows.potter * 160;
   const hip = 105;
@@ -395,7 +398,17 @@ function render() {
     ? mochiHandoff.frames.find(f => handoffTick < f.endTick) : undefined;
   for (const [index, seat] of sim.seats.entries()) {
     const p = world(seat.position);
-    layers.push({ y: p.y + 9, draw: () => sprite('chair', p.x, p.y + 9, 70) });
+    const slide = seat.chairSlide;
+    const progress = slide ? smooth((sim.visualTick - slide.start) / (slide.tucked ? CHAIR_TUCK_TICKS : STAND_TICKS)) : 0;
+    const tucked = slide && !slide.tucked ? 1 - progress : progress;
+    const chairY = p.y + 9 + 14 * tucked;
+    layers.push({ y: chairY, draw: () => {
+      ctx.save();
+      ctx.translate(p.x + 8 * tucked, chairY);
+      ctx.rotate(-0.09 * Math.sin(Math.PI * progress));
+      sprite('chair', 0, 0, 70);
+      ctx.restore();
+    } });
     layers.push({ y: p.y + 28, draw: () => {
       sprite('table', p.x, p.y + 28, 69);
       const customer = sim.customers.find(c => c.id === seat.owner);
@@ -452,10 +465,11 @@ function render() {
     const peek = platePeek(c, sim.customers, sim.visualTick - sim.ticks);
     const watchingLeaf = c === windowGuest && leaf && leaf.turn > 0.25;
     const bowElapsed = c.farewellBow && inChair && elapsed >= STAND_TICKS ? elapsed : undefined;
+    const tucking = bowElapsed !== undefined && bowElapsed < STAND_TICKS + CHAIR_TUCK_TICKS;
     const admiring = peek && peek.turn > 0.25 && !watchingLeaf;
     const look = c === windowGuest && leaf ? { ...leaf, direction: -1 } : peek;
     const answering = welcoming && c.state === 'walking' && sim.waveUntil - sim.visualTick <= WAVE_TICKS / 2;
-    const status = answering ? 'Hello, Hana!' : admiring ? recipes[peek.recipe].name + '… yum!' : bowElapsed !== undefined ? 'See you tomorrow!' : watchingLeaf ? 'A maple leaf!' : sayingThanks ? 'Thank you, Hana!' : c.state === 'waiting' ? recipes[c.recipe].name : c.state === 'eating' ? 'So delicious!' : c.personality;
+    const status = answering ? 'Hello, Hana!' : admiring ? recipes[peek.recipe].name + '… yum!' : tucking ? 'Tucking in the chair' : bowElapsed !== undefined ? 'See you tomorrow!' : watchingLeaf ? 'A maple leaf!' : sayingThanks ? 'Thank you, Hana!' : c.state === 'waiting' ? recipes[c.recipe].name : c.state === 'eating' ? 'So delicious!' : c.personality;
     const reaching = c === recipient && handoffProgress > 0.5;
     const mealTick = reaching ? 0 : c.state === 'eating' ? elapsed : undefined;
     actor(String(c.id), c, guests[(c.id - 1) % guests.length], status, sitting, mealTick, c.id, bowElapsed, look);

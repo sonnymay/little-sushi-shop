@@ -12,10 +12,11 @@ export const CLEANING_TICKS = 10;
 export const WAVE_TICKS = 18;
 export const FIRST_BITE_TICK = 10;
 export const STAND_TICKS = 4;
+export const CHAIR_TUCK_TICKS = 10;
 export const GOODBYE_BOW_TICKS = 16;
 export type CustomerState = 'walking' | 'waiting' | 'eating' | 'leaving';
 export interface Customer { id: number; seat: number; position: Point; state: CustomerState; timer: number; patience: number; recipe: number; personality: string; awaitingWave?: boolean; farewellBow?: boolean }
-export interface Seat { position: Point; owner: number | null; dirty: boolean }
+export interface Seat { position: Point; owner: number | null; dirty: boolean; chairSlide?: { start: number; tucked: boolean } }
 export interface Order { customer: number; recipe: number; status: 'placed' | 'preparing' | 'ready' | 'delivering' | 'served' }
 export interface Task { kind: 'deliver' | 'clean'; target: number }
 export interface Server { position: Point; task: Task | null; phase: 'pickup' | 'target' | 'handoff'; timer: number; handoff: number }
@@ -140,6 +141,8 @@ export class Simulation {
       c.timer++;
       if (c.state === 'walking' && this.move(c, this.seats[c.seat].position)) {
         c.state = 'waiting'; c.timer = 0;
+        const seat = this.seats[c.seat];
+        if (seat.chairSlide?.tucked) seat.chairSlide = { start: this.ticks, tucked: false };
         this.orders.push({ customer: c.id, recipe: c.recipe, status: 'placed' });
       } else if ((c.state === 'walking' || c.state === 'waiting') && c.timer > c.patience) {
         this.lost++; this.log(`Guest #${c.id} ran out of patience.`); this.depart(c);
@@ -162,9 +165,13 @@ export class Simulation {
         // Timeout is a last-resort escape if a future layout edit blocks the exit.
         const seat = this.seats[c.seat];
         if (same(c.position, seat.position)) {
+          if (c.farewellBow && c.timer === STAND_TICKS) {
+            seat.chairSlide = { start: this.ticks, tucked: true };
+            this.log('The regular slides their chair neatly under the table.');
+          }
           if (c.timer <= STAND_TICKS) continue;
-          if (c.farewellBow && c.timer < STAND_TICKS + GOODBYE_BOW_TICKS) {
-            if (c.timer === STAND_TICKS + 1) this.log('The regular bows to Hana. “See you tomorrow!”');
+          if (c.farewellBow && c.timer < STAND_TICKS + CHAIR_TUCK_TICKS + GOODBYE_BOW_TICKS) {
+            if (c.timer === STAND_TICKS + CHAIR_TUCK_TICKS) this.log('The regular bows to Hana. “See you tomorrow!”');
             continue;
           }
         }
