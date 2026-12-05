@@ -17,7 +17,7 @@ export const GOODBYE_BOW_TICKS = 16;
 export type CustomerState = 'walking' | 'waiting' | 'eating' | 'leaving';
 export interface Customer { id: number; seat: number; position: Point; state: CustomerState; timer: number; patience: number; recipe: number; personality: string; awaitingWave?: boolean; farewellBow?: boolean }
 export interface Seat { position: Point; owner: number | null; dirty: boolean; chairSlide?: { start: number; tucked: boolean } }
-export interface Order { customer: number; recipe: number; status: 'placed' | 'preparing' | 'ready' | 'delivering' | 'served' }
+export interface Order { customer: number; recipe: number; status: 'placed' | 'preparing' | 'ready' | 'delivering' | 'served'; readyTick?: number }
 export interface Task { kind: 'deliver' | 'clean'; target: number }
 export interface Server { position: Point; task: Task | null; phase: 'pickup' | 'target' | 'handoff'; timer: number; handoff: number }
 export interface Travel { from: Point; to: Point; tick: number; continued: boolean; final: boolean }
@@ -197,7 +197,13 @@ export class Simulation {
     }
     if (this.chef && --this.chef.remaining <= 0) {
       const order = this.orders.find(o => o.customer === this.chef!.customer);
-      if (order) { order.status = 'ready'; this.enqueue({ kind: 'deliver', target: order.customer }); }
+      if (order) {
+        order.status = 'ready';
+        order.readyTick = this.ticks;
+        const guest = this.customers.find(c => c.id === order.customer);
+        if (guest) this.log(`Hana stamps the pickup ticket. Table ${guest.seat + 1}, ${recipes[order.recipe].name}!`);
+        this.enqueue({ kind: 'deliver', target: order.customer });
+      }
       this.chef = null;
     }
     if (this.chef) this.waveUntil = 0;

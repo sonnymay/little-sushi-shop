@@ -8,6 +8,7 @@ import { SoundEngine } from './audio';
 import { windowMoment } from './window-seat';
 import { platePeek } from './plate-peek';
 import { drawLuckyCat } from './lucky-cat';
+import { drawPickupRail, pickupTicket } from './pickup-ticket';
 import './style.css';
 
 document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
@@ -374,6 +375,9 @@ function render() {
     round(448, 258 - chefHeight - 20, 104, 18, 9, '#fffaf0');
     text(greeting, 500, 258 - chefHeight - 7, 12);
   }
+  const tickets = sim.seats.map(seat => pickupTicket(
+    sim.orders.find(order => order.customer === seat.owner), sim.visualTick));
+  drawPickupRail(ctx, tickets);
   round(205, 265, 590, 55, 17, '#bb815c', '#9c6a4d'); round(192, 250, 616, 34, 16, '#dfb187', '#a87754');
   if (sim.luckyCatOwned) {
     const age = sim.lastTipTick === null ? Infinity : sim.visualTick - sim.lastTipTick;

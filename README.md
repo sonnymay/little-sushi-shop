@@ -8,6 +8,8 @@ At 1×, watch the first two seconds after opening or restarting. Hana waves from
 
 Watch Hana at the counter around 3 seconds at 1×. She gathers rice, presses it and presents the current order. Finished plates wait at pickup until Mochi collects them. [Watch the 6-second gameplay clip](docs/hana-prepares.mp4).
 
+Watch the wooden ticket rail just to Hana’s right. On a fresh run at 1×, the Table 1 slip appears at 00:03 while she shapes the salmon nigiri. At 00:06.4 the paper springs open with a red **READY** stamp. Mochi takes the plate at 00:07.2 and the brass clip is empty again. The Little moments log also names the dish and table.
+
 Restart at 1× and watch the window table from 00:09. Mochi turns toward the courier and takes 0.8 seconds to set down the salmon nigiri. The courier reaches with chopsticks halfway through, then lifts a bite and smiles. [Watch the handoff](docs/mochi-handoff.mp4). Each guest has their own illustrated sequence for their usual order.
 
 At 1×, watch the window table from 00:18.9 to 00:19.9 on a fresh run. After the courier leaves, Mochi clears the plate, gives the table two quick wipes, and leaves a little glint before the next guest can sit. [Watch Mochi polish the table](docs/mochi-polishes.mp4).
