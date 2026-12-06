@@ -9,6 +9,7 @@ import { windowMoment } from './window-seat';
 import { platePeek } from './plate-peek';
 import { drawLuckyCat } from './lucky-cat';
 import { drawPickupRail, pickupTicket } from './pickup-ticket';
+import { teaMoment, drawSteam, type TeaMoment } from './tea';
 import './style.css';
 
 document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
@@ -189,7 +190,7 @@ biteArt.src = './art/bites.webp';
 
 type SeatedLook = { turn: number; tilt: number; direction: number };
 
-function drawActor(art: Art, pose: Pose, distance: number, sitting: number, mealTick?: number, handoffImage?: HTMLImageElement, look?: SeatedLook) {
+function drawActor(art: Art, pose: Pose, distance: number, sitting: number, mealTick?: number, handoffImage?: HTMLImageElement, look?: SeatedLook, tea?: TeaMoment) {
   const height = adultHeight * depthScale(pose.y), bottom = pose.y + 8 + 16 * sitting;
   shadow(pose.x, pose.y + 7, height * 0.22);
   if (handoffImage) {
@@ -207,6 +208,27 @@ function drawActor(art: Art, pose: Pose, distance: number, sitting: number, meal
     const nod = frame === 2 ? 1.8 * Math.sin((phase - 12) * Math.PI / 4) : 0;
     ctx.drawImage(biteArt, frame * 128, walkRows[art] * 128, 128, 128,
       pose.x - size / 2, bottom - height + nod, size, size);
+    return;
+  }
+  if (tea && atlas.complete && atlas.naturalWidth) {
+    // Rotate around the painted bowl rim (37, 100) inside the 126 × 252 potter sprite.
+    const scale = height / sprites.potter[3];
+    const rimX = pose.x + (37 - sprites.potter[2] / 2) * scale;
+    const rimY = bottom - height + 100 * scale;
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(pose.x - height, bottom - height - 3, height * 2, height * 0.72 + 3);
+    ctx.clip();
+    ctx.translate(rimX, rimY);
+    ctx.rotate(-0.13 * tea.breath);
+    ctx.scale(1, 1 - 0.07 * tea.breath);
+    sprite('potter', pose.x - rimX, bottom - rimY, height);
+    ctx.restore();
+    ctx.save();
+    ctx.translate(rimX, rimY);
+    ctx.scale(height / adultHeight, height / adultHeight);
+    drawSteam(ctx, tea);
+    ctx.restore();
     return;
   }
   const ready = walking.complete && walking.naturalWidth > 0;
@@ -431,7 +453,7 @@ function render() {
     } });
   }
   const live = new Set<string>();
-  function actor(id: string, entity: { position: Point }, art: Art, value: string, sitting = 0, mealTick?: number, emoteId?: number, bowElapsed?: number, look?: SeatedLook) {
+  function actor(id: string, entity: { position: Point }, art: Art, value: string, sitting = 0, mealTick?: number, emoteId?: number, bowElapsed?: number, look?: SeatedLook, tea?: TeaMoment) {
     const edge = sim.travel.get(entity);
     const pose = sampleTravel(entity.position, edge, sim.visualTick);
     if (emoteId !== undefined) emotePoses.set(emoteId, { x: pose.x, y: pose.y });
@@ -449,7 +471,7 @@ function render() {
     } else {
       layers.push({ y: pose.y + 8 + 16 * sitting, draw: () =>
         drawActor(art, pose, distance, sitting, mealTick, entity === server ? handoffFrame?.image : undefined,
-          look) });
+          look, tea) });
     }
     return pose;
   }
@@ -472,11 +494,12 @@ function render() {
     const tucking = bowElapsed !== undefined && bowElapsed < STAND_TICKS + CHAIR_TUCK_TICKS;
     const admiring = peek && peek.turn > 0.25 && !watchingLeaf;
     const look = c === windowGuest && leaf ? { ...leaf, direction: -1 } : peek;
+    const tea = teaMoment(c, sim.visualTick - sim.ticks, c === recipient ? handoffProgress : 0);
     const answering = welcoming && c.state === 'walking' && sim.waveUntil - sim.visualTick <= WAVE_TICKS / 2;
-    const status = answering ? 'Hello, Hana!' : admiring ? recipes[peek.recipe].name + '… yum!' : tucking ? 'Tucking in the chair' : bowElapsed !== undefined ? 'See you tomorrow!' : watchingLeaf ? 'A maple leaf!' : sayingThanks ? 'Thank you, Hana!' : c.state === 'waiting' ? recipes[c.recipe].name : c.state === 'eating' ? 'So delicious!' : c.personality;
+    const status = tea && tea.breath > 0.35 ? 'Fuuu…' : answering ? 'Hello, Hana!' : admiring ? recipes[peek.recipe].name + '… yum!' : tucking ? 'Tucking in the chair' : bowElapsed !== undefined ? 'See you tomorrow!' : watchingLeaf ? 'A maple leaf!' : sayingThanks ? 'Thank you, Hana!' : c.state === 'waiting' ? recipes[c.recipe].name : c.state === 'eating' ? 'So delicious!' : c.personality;
     const reaching = c === recipient && handoffProgress > 0.5;
     const mealTick = reaching ? 0 : c.state === 'eating' ? elapsed : undefined;
-    actor(String(c.id), c, guests[(c.id - 1) % guests.length], status, sitting, mealTick, c.id, bowElapsed, look);
+    actor(String(c.id), c, guests[(c.id - 1) % guests.length], status, sitting, mealTick, c.id, bowElapsed, look, tea);
   }
   const pose = actor('server', server, 'server', task?.kind === 'clean' ? 'Mochi · tidying' : task ? 'Mochi · serving' : 'Mochi · ready');
   if (recipient) {

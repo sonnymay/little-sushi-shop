@@ -7,3 +7,7 @@ Validation: seven Vitest tests pass, including a 30,000-tick (50 simulated minut
 Publication is pending: no existing sushi repository was found in sonnymay, the available GitHub connector cannot create repositories, and the browser is not signed in. No GitHub commit or public demo is claimed. The source package includes a lockfile, production assets, CI, and setup documentation.
 
 Scope decisions: Canvas 2D for an asset-free smooth prototype; BFS for a small uniform-cost navigation grid. Both can evolve independently of the simulation. Final hand-drawn character artwork is not complete.
+
+## December 6, 2026 — The regular cools her tea
+
+The regular leans over the bowl in her painted sprite while she waits. Each breath pushes two curls of steam to the side. Her pose eases back during the first half of Mochi’s handoff, leaving her free to reach for the plate. Watch the right-hand table at 1× around 00:16. The animation uses the guest’s waiting timer and the existing handoff clock. Three new tests cover personality and state, the handoff transition, and pausing mid-breath during ordinary service.
