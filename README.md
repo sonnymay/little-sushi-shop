@@ -26,6 +26,8 @@ Around 00:10 on a fresh run at 1×, watch the middle table. When Mochi serves sa
 
 Buy **Place lucky cat · 60 coins** and watch the left end of the sushi counter. Around 00:31 at 1× on a fresh run, the first regular pays for the California roll and adds a five-coin tip. The ceramic cat beckons and a gold +5 floats up.
 
+At about **00:39** on a fresh 1× run, watch the welcome mat. A guest heading out nods “Hello!” to the newcomer, who dips their head and answers “Hi there!” while walking to their seat. The exchange only happens when their paths meet at the door.
+
 ## Run
 
 Requires Node.js 22.12+ and npm.

@@ -15,7 +15,7 @@ export const STAND_TICKS = 4;
 export const CHAIR_TUCK_TICKS = 10;
 export const GOODBYE_BOW_TICKS = 16;
 export type CustomerState = 'walking' | 'waiting' | 'eating' | 'leaving';
-export interface Customer { id: number; seat: number; position: Point; state: CustomerState; timer: number; patience: number; recipe: number; personality: string; awaitingWave?: boolean; farewellBow?: boolean }
+export interface Customer { id: number; seat: number; position: Point; state: CustomerState; timer: number; patience: number; recipe: number; personality: string; awaitingWave?: boolean; farewellBow?: boolean; doorGreeting?: { tick: number; reply: boolean } }
 export interface Seat { position: Point; owner: number | null; dirty: boolean; chairSlide?: { start: number; tucked: boolean } }
 export interface Order { customer: number; recipe: number; status: 'placed' | 'preparing' | 'ready' | 'delivering' | 'served'; readyTick?: number }
 export interface Task { kind: 'deliver' | 'clean'; target: number }
@@ -124,11 +124,20 @@ export class Simulation {
         const { id } = this.arrivals.shift()!;
         const recipe = (id - 1) % recipes.length;
         this.seats[index].owner = id;
-        this.customers.push({ id, seat: index, position: { ...entrance }, state: 'walking', timer: 0, patience: 600 + recipe * 100, recipe, personality: ['Dreamer', 'Foodie', 'Regular'][recipe] });
+        const arriving: Customer = { id, seat: index, position: { ...entrance }, state: 'walking', timer: 0, patience: 600 + recipe * 100, recipe, personality: ['Dreamer', 'Foodie', 'Regular'][recipe] };
+        this.customers.push(arriving);
         const moment = index === favorite
           ? ['A window seat. The dreamer watches the afternoon light.', 'Front row! The foodie watches Hana shape the rice.', 'The regular settles into their usual spot.'][recipe]
           : 'A change of scenery today!';
         this.log(`Table ${index + 1}: ${moment}`);
+        const departing = this.customers.find(guest => guest.state === 'leaving' &&
+          guest.doorGreeting?.reply !== false &&
+          Math.abs(guest.position.x - entrance.x) + Math.abs(guest.position.y - entrance.y) <= 2);
+        if (departing) {
+          departing.doorGreeting = { tick: this.ticks, reply: false };
+          arriving.doorGreeting = { tick: this.ticks + 4, reply: true };
+          this.log('Two guests exchange a nod by the welcome mat.');
+        }
         if (!this.welcomedFirstGuest) {
           this.welcomedFirstGuest = true;
           this.waveKind = 'welcome';

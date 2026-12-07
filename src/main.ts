@@ -1,4 +1,4 @@
-import { sampleTravel, world, clamp, smooth, foot } from './walking';
+import { sampleTravel, world, clamp, smooth, foot, doorwayNod } from './walking';
 import { LUCKY_CAT_COST, REGULAR_TIP, CHAIR_TUCK_TICKS, STAND_TICKS, GOODBYE_BOW_TICKS, FIRST_BITE_TICK, WAVE_TICKS, CLEANING_TICKS, HANDOFF_TICKS, Simulation, recipes } from './simulation';
 import type { Travel } from './simulation';
 import { pickup, same, type Point } from './navigation';
@@ -111,7 +111,7 @@ const walking = new Image();
 walking.src = './art/walking.webp';
 const walkRows = { courier: 0, mapmaker: 1, potter: 2, server: 3 } as const;
 type Art = keyof typeof walkRows;
-type Pose = ReturnType<typeof sampleTravel>;
+type Pose = ReturnType<typeof sampleTravel> & { nod?: number };
 type Layer = { y: number; draw: () => void };
 type Label = { x: number; y: number; value: string; opacity: number };
 const captions = new Map<string, { value: string; since: number }>();
@@ -152,13 +152,14 @@ function gait(art: Art, pose: Pose, distance: number, height: number, bottom: nu
   if (pose.dx < 0) ctx.scale(-1, 1);
   ctx.scale(scale, scale);
   const torso = bob / scale;
+  const dip = 12 * (pose.nod ?? 0);
   if (!pose.moving) {
     // Anchor the soles as the chest rises and falls.
-    ctx.drawImage(walking, sx, sy, 116, 160, -58, -160 + torso, 116, 160 - torso);
+    ctx.drawImage(walking, sx, sy, 116, 160, -58, -160 + torso + dip, 116, 160 - torso - dip);
     ctx.restore();
     return;
   }
-  ctx.drawImage(walking, sx, sy, 116, 58, -58, -160 + torso, 116, 58);
+  ctx.drawImage(walking, sx, sy, 116, 58, -58, -160 + torso + dip, 116, 58 - dip);
   for (let side = 0; side < 2; side++) {
     const limb = foot(distance, step, side === 1);
     function offset(row: number) {
@@ -453,9 +454,9 @@ function render() {
     } });
   }
   const live = new Set<string>();
-  function actor(id: string, entity: { position: Point }, art: Art, value: string, sitting = 0, mealTick?: number, emoteId?: number, bowElapsed?: number, look?: SeatedLook, tea?: TeaMoment) {
+  function actor(id: string, entity: { position: Point }, art: Art, value: string, sitting = 0, mealTick?: number, emoteId?: number, bowElapsed?: number, look?: SeatedLook, tea?: TeaMoment, nod = 0) {
     const edge = sim.travel.get(entity);
-    const pose = sampleTravel(entity.position, edge, sim.visualTick);
+    const pose: Pose = { ...sampleTravel(entity.position, edge, sim.visualTick), nod };
     if (emoteId !== undefined) emotePoses.set(emoteId, { x: pose.x, y: pose.y });
     if (entity === server && server.phase === 'handoff') {
       // All three service points are one tile east of the seated guest.
@@ -496,10 +497,12 @@ function render() {
     const look = c === windowGuest && leaf ? { ...leaf, direction: -1 } : peek;
     const tea = teaMoment(c, sim.visualTick - sim.ticks, c === recipient ? handoffProgress : 0);
     const answering = welcoming && c.state === 'walking' && sim.waveUntil - sim.visualTick <= WAVE_TICKS / 2;
-    const status = tea && tea.breath > 0.35 ? 'Fuuu…' : answering ? 'Hello, Hana!' : admiring ? recipes[peek.recipe].name + '… yum!' : tucking ? 'Tucking in the chair' : bowElapsed !== undefined ? 'See you tomorrow!' : watchingLeaf ? 'A maple leaf!' : sayingThanks ? 'Thank you, Hana!' : c.state === 'waiting' ? recipes[c.recipe].name : c.state === 'eating' ? 'So delicious!' : c.personality;
+    const nod = c.state === 'walking' || c.state === 'leaving' ? doorwayNod(c.doorGreeting?.tick, sim.visualTick) : 0;
+    const greeting = nod > 0 ? (c.doorGreeting?.reply ? 'Hi there!' : 'Hello!') : undefined;
+    const status = greeting ?? (tea && tea.breath > 0.35 ? 'Fuuu…' : answering ? 'Hello, Hana!' : admiring ? recipes[peek.recipe].name + '… yum!' : tucking ? 'Tucking in the chair' : bowElapsed !== undefined ? 'See you tomorrow!' : watchingLeaf ? 'A maple leaf!' : sayingThanks ? 'Thank you, Hana!' : c.state === 'waiting' ? recipes[c.recipe].name : c.state === 'eating' ? 'So delicious!' : c.personality);
     const reaching = c === recipient && handoffProgress > 0.5;
     const mealTick = reaching ? 0 : c.state === 'eating' ? elapsed : undefined;
-    actor(String(c.id), c, guests[(c.id - 1) % guests.length], status, sitting, mealTick, c.id, bowElapsed, look, tea);
+    actor(String(c.id), c, guests[(c.id - 1) % guests.length], status, sitting, mealTick, c.id, bowElapsed, look, tea, nod);
   }
   const pose = actor('server', server, 'server', task?.kind === 'clean' ? 'Mochi · tidying' : task ? 'Mochi · serving' : 'Mochi · ready');
   if (recipient) {

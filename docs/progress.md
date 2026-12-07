@@ -11,3 +11,7 @@ Scope decisions: Canvas 2D for an asset-free smooth prototype; BFS for a small u
 ## December 6, 2026 — The regular cools her tea
 
 The regular leans over the bowl in her painted sprite while she waits. Each breath pushes two curls of steam to the side. Her pose eases back during the first half of Mochi’s handoff, leaving her free to reach for the plate. Watch the right-hand table at 1× around 00:16. The animation uses the guest’s waiting timer and the existing handoff clock. Three new tests cover personality and state, the handoff transition, and pausing mid-breath during ordinary service.
+
+## December 7, 2026 — A nod at the door
+
+When a newcomer steps onto the welcome mat within two tiles of a departing guest, the departing guest nods hello. The newcomer answers four simulation ticks later. Both keep their walking routes and footfalls. On a fresh 1× run, the first exchange starts at 00:38.6. Pause freezes the gesture. Unit tests cover the encounter and nod timing, and a Chromium test checks the on-screen greeting and reply.

@@ -28,3 +28,10 @@ export function foot(distance: number, step: number, opposite: boolean) {
   const t = phase - 1;
   return { reach: step * (smooth(t) - 0.5), lift: Math.sin(Math.PI * t) * step * 0.22 };
 }
+
+// A short dip and recovery, evaluated between fixed simulation ticks.
+export function doorwayNod(start: number | undefined, tick: number) {
+  if (start === undefined) return 0;
+  const age = tick - start;
+  return smooth(age / 3) * (1 - smooth((age - 4) / 5));
+}
