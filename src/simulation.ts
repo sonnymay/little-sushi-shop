@@ -6,6 +6,7 @@ export const recipes = [
   { name: 'California roll', price: 18, ticks: 55, color: '#a3b97d' },
 ];
 export const LUCKY_CAT_COST = 60;
+export const NOREN_COST = 35;
 export const REGULAR_TIP = 5;
 export const HANDOFF_TICKS = 8;
 export const CLEANING_TICKS = 10;
@@ -24,6 +25,10 @@ export interface Travel { from: Point; to: Point; tick: number; continued: boole
 export class Simulation {
   ticks = 0; coins = 100; earned = 0; served = 0; lost = 0; upgraded = false; paused = false;
   luckyCatOwned = false;
+  norenOwned = false;
+  curtainOpening = 0;
+  previousCurtainOpening = 0;
+  private curtainVelocity = 0;
   lastTipTick: number | null = null;
   customers: Customer[] = [];
   arrivals: { id: number; joinedAt: number }[] = [];
@@ -50,6 +55,25 @@ export class Simulation {
   buyUpgrade(): boolean {
     if (this.upgraded || this.coins < 75) return false;
     this.coins -= 75; this.upgraded = true; this.log('A sharper knife! New orders cook 35% faster.'); return true;
+  }
+  buyNoren(): boolean {
+    if (this.norenOwned || this.coins < NOREN_COST) return false;
+    this.coins -= NOREN_COST;
+    this.norenOwned = true;
+    this.log('Mochi hangs an indigo noren over the welcome mat.');
+    return true;
+  }
+  private moveCurtain() {
+    const occupied = this.customers.some(guest =>
+      Math.abs(guest.position.x - entrance.x) + Math.abs(guest.position.y - entrance.y) <= 1);
+    this.previousCurtainOpening = this.curtainOpening;
+    const target = occupied ? 1 : 0;
+    this.curtainVelocity = 0.62 * this.curtainVelocity + 0.23 * (target - this.curtainOpening);
+    this.curtainOpening += this.curtainVelocity;
+    if (Math.abs(this.curtainVelocity) + Math.abs(target - this.curtainOpening) < 0.002) {
+      this.curtainOpening = target;
+      this.curtainVelocity = 0;
+    }
   }
   buyLuckyCat(): boolean {
     if (this.luckyCatOwned || this.coins < LUCKY_CAT_COST) return false;
@@ -226,6 +250,7 @@ export class Simulation {
       }
     }
     this.workServer();
+    if (this.norenOwned) this.moveCurtain();
   }
   private workServer() {
     const s = this.server;

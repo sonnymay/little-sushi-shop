@@ -15,3 +15,7 @@ The regular leans over the bowl in her painted sprite while she waits. Each brea
 ## December 7, 2026 — A nod at the door
 
 When a newcomer steps onto the welcome mat within two tiles of a departing guest, the departing guest nods hello. The newcomer answers four simulation ticks later. Both keep their walking routes and footfalls. On a fresh 1× run, the first exchange starts at 00:38.6. Pause freezes the gesture. Unit tests cover the encounter and nod timing, and a Chromium test checks the on-screen greeting and reply.
+
+## December 8, 2026 — Indigo entrance curtain
+
+Spend 35 coins to hang the shop’s painted noren over the welcome mat. The top stays on its rod while guests lift the center flap and push the outer hems aside. The cloth settles on the simulation clock. Curtain ownership persists alongside the wallet and older saves remain compatible.
