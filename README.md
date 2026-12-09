@@ -30,6 +30,8 @@ At about **00:39** on a fresh 1× run, watch the welcome mat. A guest heading ou
 
 Buy **Hang noren · 35 coins** to put an indigo curtain over the welcome mat. Watch the middle flap lift and the outer panels part as the next guest enters or leaves. The cloth sways back into place when the doorway clears. On a fresh run the second guest enters at about 00:06.
 
+At **00:20** on a fresh 1× run, watch Mochi at the window table and the courier on the welcome mat. When the next guest in line gets the table Mochi just wiped, he calls “Table 1, this way!” The courier lifts a little wooden **1** by its red loop while walking in. This happens during ordinary service, with no upgrade needed.
+
 ## Run
 
 Requires Node.js 22.12+ and npm.

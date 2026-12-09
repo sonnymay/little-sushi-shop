@@ -10,6 +10,7 @@ export const NOREN_COST = 35;
 export const REGULAR_TIP = 5;
 export const HANDOFF_TICKS = 8;
 export const CLEANING_TICKS = 10;
+export const TABLE_CALL_TICKS = 20;
 export const WAVE_TICKS = 18;
 export const FIRST_BITE_TICK = 10;
 export const STAND_TICKS = 4;
@@ -17,7 +18,7 @@ export const CHAIR_TUCK_TICKS = 10;
 export const GOODBYE_BOW_TICKS = 16;
 export type CustomerState = 'walking' | 'waiting' | 'eating' | 'leaving';
 export interface Customer { id: number; seat: number; position: Point; state: CustomerState; timer: number; patience: number; recipe: number; personality: string; awaitingWave?: boolean; farewellBow?: boolean; doorGreeting?: { tick: number; reply: boolean } }
-export interface Seat { position: Point; owner: number | null; dirty: boolean; chairSlide?: { start: number; tucked: boolean } }
+export interface Seat { position: Point; owner: number | null; dirty: boolean; cleanedAt?: number; chairSlide?: { start: number; tucked: boolean } }
 export interface Order { customer: number; recipe: number; status: 'placed' | 'preparing' | 'ready' | 'delivering' | 'served'; readyTick?: number }
 export interface Task { kind: 'deliver' | 'clean'; target: number }
 export interface Server { position: Point; task: Task | null; phase: 'pickup' | 'target' | 'handoff'; timer: number; handoff: number }
@@ -32,6 +33,7 @@ export class Simulation {
   lastTipTick: number | null = null;
   customers: Customer[] = [];
   arrivals: { id: number; joinedAt: number }[] = [];
+  tableCall: { guest: number; seat: number; tick: number } | null = null;
   turnedAway = 0;
   seats: Seat[] = seatPositions.map(position => ({ position: { ...position }, owner: null, dirty: false }));
   orders: Order[] = [];
@@ -125,6 +127,7 @@ export class Simulation {
   tick() {
     if (this.paused) return;
     this.ticks++;
+    if (this.tableCall && this.ticks - this.tableCall.tick >= TABLE_CALL_TICKS) this.tableCall = null;
     while (this.arrivals.length && this.ticks - this.arrivals[0].joinedAt >= 240) {
       const guest = this.arrivals.shift()!;
       this.turnedAway++;
@@ -145,7 +148,7 @@ export class Simulation {
       const available = (s: Seat) => s.owner === null && !s.dirty && pathfind(entrance, s.position) !== null;
       const index = available(this.seats[favorite]) ? favorite : this.seats.findIndex(available);
       if (index >= 0) {
-        const { id } = this.arrivals.shift()!;
+        const { id, joinedAt } = this.arrivals.shift()!;
         const recipe = (id - 1) % recipes.length;
         this.seats[index].owner = id;
         const arriving: Customer = { id, seat: index, position: { ...entrance }, state: 'walking', timer: 0, patience: 600 + recipe * 100, recipe, personality: ['Dreamer', 'Foodie', 'Regular'][recipe] };
@@ -154,6 +157,12 @@ export class Simulation {
           ? ['A window seat. The dreamer watches the afternoon light.', 'Front row! The foodie watches Hana shape the rice.', 'The regular settles into their usual spot.'][recipe]
           : 'A change of scenery today!';
         this.log(`Table ${index + 1}: ${moment}`);
+        // Admissions run before cleanup. Only call the seat this guest actually takes.
+        const cleanedAt = this.seats[index].cleanedAt;
+        if (cleanedAt === this.ticks - 1 && joinedAt <= cleanedAt) {
+          this.tableCall = { guest: id, seat: index, tick: this.ticks };
+          this.log(`Mochi calls “Table ${index + 1}, this way!” Guest #${id} raises the matching wooden tag.`);
+        }
         const departing = this.customers.find(guest => guest.state === 'leaving' &&
           guest.doorGreeting?.reply !== false &&
           Math.abs(guest.position.x - entrance.x) + Math.abs(guest.position.y - entrance.y) <= 2);
@@ -263,7 +272,11 @@ export class Simulation {
       const seat = this.seats[task.target];
       if (this.move(s, servicePoint(seat.position))) {
         if (s.phase === 'pickup') { s.phase = 'target'; s.timer = 0; }
-        else if (s.timer >= CLEANING_TICKS) { seat.dirty = false; s.task = null; }
+        else if (s.timer >= CLEANING_TICKS) {
+          seat.dirty = false;
+          seat.cleanedAt = this.ticks;
+          s.task = null;
+        }
       }
       else if (s.timer > 200) { s.task = null; this.enqueue(task); }
       return;

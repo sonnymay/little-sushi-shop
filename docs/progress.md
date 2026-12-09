@@ -19,3 +19,7 @@ When a newcomer steps onto the welcome mat within two tiles of a departing guest
 ## December 8, 2026 — Indigo entrance curtain
 
 Spend 35 coins to hang the shop’s painted noren over the welcome mat. The top stays on its rod while guests lift the center flap and push the outer hems aside. The cloth settles on the simulation clock. Curtain ownership persists alongside the wallet and older saves remain compatible.
+
+## December 9, 2026 — Mochi calls the next table
+
+When a guest who waited in line gets the seat Mochi just polished, he calls its number. The guest lifts a matching wooden tag on a red loop and lowers it on the way to the table. The first call comes at 00:20 on a fresh 1× run. Walk-ins and guests choosing a different open seat skip the exchange. The tag follows the guest through the usual depth sorting and pauses with the shop clock.

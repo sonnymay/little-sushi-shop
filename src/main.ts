@@ -1,7 +1,7 @@
 import { sampleTravel, world, clamp, smooth, foot, doorwayNod } from './walking';
-import { NOREN_COST, LUCKY_CAT_COST, REGULAR_TIP, CHAIR_TUCK_TICKS, STAND_TICKS, GOODBYE_BOW_TICKS, FIRST_BITE_TICK, WAVE_TICKS, CLEANING_TICKS, HANDOFF_TICKS, Simulation, recipes } from './simulation';
+import { NOREN_COST, LUCKY_CAT_COST, REGULAR_TIP, CHAIR_TUCK_TICKS, STAND_TICKS, GOODBYE_BOW_TICKS, FIRST_BITE_TICK, WAVE_TICKS, CLEANING_TICKS, TABLE_CALL_TICKS, HANDOFF_TICKS, Simulation, recipes } from './simulation';
 import type { Travel } from './simulation';
-import { pickup, same, type Point } from './navigation';
+import { entrance, pickup, same, type Point } from './navigation';
 import { load as loadSave, save as persistSave, clear as clearSave } from './save';
 import { EmoteTracker, emoteForEvent } from './emotes';
 import { SoundEngine } from './audio';
@@ -301,6 +301,27 @@ function polishTable(pose: Pose, progress: number) {
   ctx.restore();
 }
 
+function drawTableTag(pose: Pose, table: number, age: number, side: number) {
+  // Give Mochi a beat to speak, then lift the loop from the guest's sleeve.
+  const lift = smooth((age - 3) / 4) * smooth((TABLE_CALL_TICKS - age) / 4);
+  if (lift <= 0) return;
+  const scale = depthScale(pose.y);
+  ctx.save();
+  ctx.translate(pose.x, pose.y + 8);
+  ctx.scale(scale, scale);
+  ctx.translate(side * (22 + lift * 7), -adultHeight * 0.43 - lift * 13);
+  ctx.rotate(side * (0.22 - lift * 0.28 + 0.12 * Math.sin((age - 3) * 0.7)));
+  ctx.globalAlpha = lift;
+  ctx.beginPath();
+  ctx.ellipse(0, 1, 3, 6, 0, 0, Math.PI * 2);
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = '#984933';
+  ctx.stroke();
+  round(-11, 4, 22, 25, 5, '#f5d39b', '#744d36');
+  text(String(table), 0, 23, 17, '#613a2e');
+  ctx.restore();
+}
+
 function shine(x: number, y: number, size: number) {
   ctx.beginPath();
   ctx.moveTo(x, y - size);
@@ -512,9 +533,17 @@ function render() {
     const status = greeting ?? (tea && tea.breath > 0.35 ? 'Fuuu…' : answering ? 'Hello, Hana!' : admiring ? recipes[peek.recipe].name + '… yum!' : tucking ? 'Tucking in the chair' : bowElapsed !== undefined ? 'See you tomorrow!' : watchingLeaf ? 'A maple leaf!' : sayingThanks ? 'Thank you, Hana!' : c.state === 'waiting' ? recipes[c.recipe].name : c.state === 'eating' ? 'So delicious!' : c.personality);
     const reaching = c === recipient && handoffProgress > 0.5;
     const mealTick = reaching ? 0 : c.state === 'eating' ? elapsed : undefined;
-    actor(String(c.id), c, guests[(c.id - 1) % guests.length], status, sitting, mealTick, c.id, bowElapsed, look, tea, nod);
+    const guestPose = actor(String(c.id), c, guests[(c.id - 1) % guests.length], status, sitting, mealTick, c.id, bowElapsed, look, tea, nod);
+    const call = sim.tableCall;
+    if (call?.guest === c.id && c.state === 'walking') {
+      const side = sim.seats[c.seat].position.x < entrance.x ? -1 : 1;
+      layers.push({ y: guestPose.y + 8, draw: () =>
+        drawTableTag(guestPose, call.seat + 1, sim.visualTick - call.tick, side) });
+    }
   }
-  const pose = actor('server', server, 'server', task?.kind === 'clean' ? 'Mochi · tidying' : task ? 'Mochi · serving' : 'Mochi · ready');
+  const serverStatus = sim.tableCall ? `Table ${sim.tableCall.seat + 1}, this way!`
+    : task?.kind === 'clean' ? 'Mochi · tidying' : task ? 'Mochi · serving' : 'Mochi · ready';
+  const pose = actor('server', server, 'server', serverStatus);
   if (recipient) {
     const scale = depthScale(pose.y);
     // The front-facing carry uses Mochi's raised right hand (screen left),
